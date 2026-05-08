@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Staff Utilisation Dashboard — Exec Cost + Engagement</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#07080b;--panel:#12141a;--line:#2a2f3a;--text:#f5f7fb;--muted:#aab1bf;--orange:#ff850f;--orange2:#d96d00;--green:#22c55e;--red:#ef4444;--blue:#2f7cff;--amber:#f59e0b;--purple:#a855f7}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(circle at top left,#15110d 0,#07080b 45%,#050609 100%);color:var(--text)}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 24px;border-bottom:1px solid var(--line);background:#07080b}
+h1{margin:0;font-size:26px} header p{margin:5px 0 0;color:var(--muted)}
+.tabs{display:flex;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);background:#101219}
+.tab{padding:12px 18px;font-weight:900;cursor:pointer;border-bottom:3px solid transparent}.tab.active{color:var(--orange);border-bottom-color:var(--orange)}
+.section{display:none;padding:18px}.section.active{display:block}
+.card{background:linear-gradient(145deg,#171a21,#101217);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.grid{display:grid;gap:14px}.two{grid-template-columns:1fr 1fr}.four{grid-template-columns:repeat(4,1fr)}
+.kpi{background:#0d0f14;border:1px solid var(--line);border-radius:12px;padding:18px;min-height:118px}
+.kpi small{display:block;color:var(--muted);font-weight:900;text-transform:uppercase}.kpi b{font-size:40px;display:block;margin-top:8px}.kpi span{color:var(--muted);font-size:13px}
+.kpi.green b{color:var(--green)}.kpi.red b{color:var(--red)}.kpi.amber b{color:var(--amber)}.kpi.blue b{color:var(--blue)}.kpi.purple b{color:var(--purple)}
+.drop{border:1px dashed #667085;border-radius:12px;min-height:145px;display:grid;place-items:center;text-align:center;padding:22px;background:#0d0f14;cursor:pointer;color:#e5e7eb}
+.drop:hover,.drop.drag{border-color:var(--orange);background:rgba(255,133,15,.08)}
+.hidden{display:none}.notice{color:var(--muted);line-height:1.45}.fileMeta{color:var(--muted);font-size:13px;margin-top:10px}
+.btn{background:linear-gradient(135deg,var(--orange),var(--orange2));border:0;border-radius:10px;color:#111;font-weight:900;padding:12px 18px;cursor:pointer;margin-top:10px}.btn.secondary{background:#11141a;color:var(--text);border:1px solid var(--line)}
+.status{margin-top:10px;font-weight:900}.ok{color:var(--green)}.bad{color:var(--red)}
+table{width:100%;border-collapse:collapse}th,td{padding:11px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left}th{color:#dce2ec;font-size:12px}
+.barRow{display:grid;grid-template-columns:135px 1fr 60px;gap:12px;align-items:center;margin:12px 0}.bar{height:16px;background:#242a35;border-radius:999px;overflow:hidden}.fill{height:100%;background:linear-gradient(90deg,var(--blue),#70a1ff)}.fillRed{height:100%;background:linear-gradient(90deg,var(--red),#ff8a8a)}.fillAmber{height:100%;background:linear-gradient(90deg,var(--amber),#ffd18a)}
+@media(max-width:1050px){.two,.four{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+
+.tangibleGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:12px 0 18px}
+.tangibleCard{background:#0d0f14;border:1px solid var(--line);border-radius:12px;padding:16px;min-height:132px}
+.tangibleCard small{display:block;color:var(--muted);font-weight:900;text-transform:uppercase;font-size:11px;letter-spacing:.03em}
+.tangibleCard b{display:block;font-size:30px;margin-top:7px;line-height:1.05}
+.tangibleCard span{display:block;color:var(--muted);font-size:13px;margin-top:7px;line-height:1.35}
+.riskHigh{border-color:rgba(239,68,68,.55);box-shadow:0 0 0 1px rgba(239,68,68,.08) inset}
+.riskAmber{border-color:rgba(245,158,11,.55);box-shadow:0 0 0 1px rgba(245,158,11,.08) inset}
+.riskGood{border-color:rgba(34,197,94,.45);box-shadow:0 0 0 1px rgba(34,197,94,.08) inset}
+.riskBlue{border-color:rgba(47,124,255,.45);box-shadow:0 0 0 1px rgba(47,124,255,.08) inset}
+.execLead{font-size:16px;line-height:1.55;color:#e8edf7;margin-top:0}.execLead b{color:#fff}.pill{display:inline-block;border:1px solid var(--line);background:#0d0f14;border-radius:999px;padding:7px 10px;margin:4px 6px 4px 0;color:#dce2ec;font-size:12px;font-weight:900}.pill.red{border-color:rgba(239,68,68,.5);color:#fecaca}.pill.amber{border-color:rgba(245,158,11,.5);color:#fde68a}.pill.green{border-color:rgba(34,197,94,.45);color:#bbf7d0}.friendlyTable th{font-size:11px;text-transform:uppercase;letter-spacing:.03em}.friendlyTable td b{font-size:15px}.rowHigh td:first-child{border-left:4px solid var(--red);padding-left:14px}.rowAmber td:first-child{border-left:4px solid var(--amber);padding-left:14px}.rowGood td:first-child{border-left:4px solid var(--green);padding-left:14px}.miniNote{color:var(--muted);font-size:12px;line-height:1.4;margin-top:8px}.sectionTitle{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.sectionTitle h3{margin-top:0}.subtleBox{border:1px solid var(--line);background:#0d0f14;border-radius:12px;padding:14px;margin-top:12px}.engagementGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:12px}.engagementCard{background:#0d0f14;border:1px solid var(--line);border-radius:12px;padding:16px}.engagementCard small{display:block;color:var(--muted);font-weight:900;text-transform:uppercase;font-size:11px}.engagementCard b{display:block;font-size:30px;margin-top:6px}.engagementCard span{display:block;color:var(--muted);font-size:13px;margin-top:6px}.tableScroll{overflow:auto}.explainBox{border:1px solid rgba(255,133,15,.35);background:linear-gradient(145deg,rgba(255,133,15,.10),rgba(13,15,20,.98));border-radius:12px;padding:16px;margin:14px 0 16px}.explainBox h4{margin:0 0 8px;font-size:16px}.explainBox p{margin:0;color:#dce2ec;line-height:1.5}.explainBox b{color:#fff}
+@media(max-width:1250px){.tangibleGrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:1050px){.tangibleGrid{grid-template-columns:1fr}.sectionTitle{display:block}.engagementGrid{grid-template-columns:1fr}}
+
+.trendHero{background:linear-gradient(145deg,rgba(255,133,15,.16),rgba(18,20,26,.96));border:1px solid rgba(255,133,15,.35);border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 18px 45px rgba(0,0,0,.28)}
+.trendHero h2{margin:0 0 8px;font-size:26px}.trendHero p{margin:0;color:#dce2ec;line-height:1.55;max-width:1100px}
+.trendCards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}.trendCard{background:#0d0f14;border:1px solid var(--line);border-radius:14px;padding:16px;min-height:125px}.trendCard small{display:block;color:var(--muted);font-weight:900;text-transform:uppercase;font-size:11px;letter-spacing:.03em}.trendCard b{display:block;font-size:32px;margin-top:8px}.trendCard span{display:block;color:var(--muted);font-size:13px;margin-top:6px;line-height:1.35}.movement{display:inline-block;border-radius:999px;padding:5px 9px;font-size:12px;font-weight:900;margin-top:8px}.movement.up{background:rgba(34,197,94,.12);color:#bbf7d0;border:1px solid rgba(34,197,94,.35)}.movement.down{background:rgba(239,68,68,.12);color:#fecaca;border:1px solid rgba(239,68,68,.35)}.movement.flat{background:rgba(170,177,191,.10);color:#dce2ec;border:1px solid rgba(170,177,191,.25)}
+.trendLine{display:grid;gap:10px;margin-top:10px}.trendLineRow{display:grid;grid-template-columns:190px 1fr 70px;gap:12px;align-items:center}.trendLineRow span{color:#dce2ec;font-weight:900}.spark{height:12px;background:#242a35;border-radius:999px;overflow:hidden}.sparkFill{height:100%;background:linear-gradient(90deg,var(--orange),#ffd18a)}
+.trendActions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.dangerBtn{background:#11141a;color:#fecaca;border:1px solid rgba(239,68,68,.45)}
+@media(max-width:1050px){.trendCards{grid-template-columns:1fr}.trendLineRow{grid-template-columns:130px 1fr 54px}}
+
+
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Staff Utilisation Dashboard — Executive View</h1>
+    <p>12-month staff snapshot vs 30-day deployment activity, with 90-day engagement indicators</p>
+  </div>
+  <button class="btn secondary" onclick="window.print()">Export ⭳</button>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab(event,'dashboard')">DASHBOARD</div>
+  <div class="tab" onclick="showTab(event,'trends')">TRENDS & MOVEMENT</div>
+  <div class="tab" onclick="showTab(event,'uploads')">UPLOADS</div>
+</div>
+
+<section id="dashboard" class="section active">
+  <div class="grid four">
+    <div class="kpi"><small>Total Staff Pool</small><b id="total">0</b><span>12-month snapshot</span></div>
+    <div class="kpi green"><small>Worked Last 30 Days</small><b id="worked">0</b><span>Matched from deployment</span></div>
+    <div class="kpi red"><small>Not Currently Utilised</small><b id="notused">0</b><span>May include holiday / absence</span></div>
+    <div class="kpi amber"><small>% Not Utilised</small><b id="pctNot">0%</b><span>Against 12-month pool</span></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Executive Summary</h3>
+    <p class="notice" id="boardSummary">Upload the 30-day deployment file and 12-month staff snapshot to generate the executive utilisation summary.</p>
+  </div>
+
+  <div class="grid four">
+    <div class="kpi purple"><small>Single-Shift Indicator</small><b id="singleShift">0</b><span>First shift date equals last shift date</span></div>
+    <div class="kpi blue"><small>Worked Within 30 Days</small><b id="active30">0</b><span>By last shift date</span></div>
+    <div class="kpi blue"><small>Worked Within 60 Days</small><b id="active60">0</b><span>By last shift date</span></div>
+    <div class="kpi amber"><small>Worked Within 90 Days</small><b id="active90">0</b><span>By last shift date</span></div>
+  </div>
+
+  <div class="grid four" style="margin-top:16px">
+    <div class="kpi"><small>Cost Per Vetted Staff</small><b id="costHeadDisplay">£75</b><span>Editable in Uploads tab</span></div>
+    <div class="kpi red"><small>Unused Screening Exposure</small><b id="unusedCost">£0</b><span>Not in 30-day window</span></div>
+    <div class="kpi red"><small>Dormant 90+ Exposure</small><b id="dormantCost">£0</b><span>Based on last shift date</span></div>
+    <div class="kpi amber"><small>Single-Shift Exposure</small><b id="singleCost">£0</b><span>Potential low-return screening</span></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Financial Interpretation</h3>
+    <p class="notice">
+      The cost figures shown represent an estimated investment in workforce screening and vetting based on the selected cost per staff member.
+      “Unused” reflects individuals who have not appeared in the current 30-day deployment window, while “Dormant 90+” identifies those who have not worked for over 90 days based on historical staff records.
+    </p>
+    <p class="notice">
+      These figures are indicative only and exclude recruitment costs, training time, uniform, and operational labour.
+      They are intended to highlight potential inefficiencies in workforce utilisation and areas of retained but underused investment.
+    </p>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="sectionTitle">
+      <div>
+        <h3>Executive Engagement Timeline</h3>
+        <p class="notice" id="engagementNarrative">Upload the 12-month staff snapshot to calculate 30, 60 and 90-day workforce engagement.</p>
+      </div>
+      <div>
+        <span class="pill green" id="eng30Pill">30d: 0%</span>
+        <span class="pill green" id="eng60Pill">60d: 0%</span>
+        <span class="pill amber" id="eng90Pill">90d: 0%</span>
+        <span class="pill red" id="trueDormantPill">90+ dormant: 0%</span>
+      </div>
+    </div>
+
+    <div class="explainBox">
+      <h4>How to read the 30 / 60 / 90-day position</h4>
+      <p>
+        The 30, 60 and 90-day view shows how recently the wider workforce has worked, using the most recent shift date in the staff snapshot.
+        <b>30 days</b> indicates the highly active workforce, <b>60 days</b> shows broader operational engagement, and <b>90 days</b> shows the retained workforce still recently deployable.
+        Anyone with no recorded shift in the last 90 days is treated as the true dormant population for review.
+      </p>
+    </div>
+
+    <div class="engagementGrid">
+      <div class="engagementCard riskGood">
+        <small>Worked Within 30 Days</small>
+        <b id="eng30Card">0</b>
+        <span>Highly active workforce based on last shift date.</span>
+      </div>
+      <div class="engagementCard riskGood">
+        <small>Worked Within 60 Days</small>
+        <b id="eng60Card">0</b>
+        <span>Regularly engaged workforce.</span>
+      </div>
+      <div class="engagementCard riskAmber">
+        <small>Worked Within 90 Days</small>
+        <b id="eng90Card">0</b>
+        <span>Retained / recently deployable workforce.</span>
+      </div>
+      <div class="engagementCard riskHigh">
+        <small>No Shift 90+ Days</small>
+        <b id="trueDormantCard">0</b>
+        <span>True dormant population requiring review.</span>
+      </div>
+    </div>
+
+    <div class="grid two" style="margin-top:16px">
+      <div class="subtleBox">
+        <h3 style="margin-top:0">Workforce Engagement Trend</h3>
+        <div id="engagementBars"></div>
+      </div>
+      <div class="subtleBox">
+        <h3 style="margin-top:0">HD Engagement Breakdown</h3>
+        <div class="tableScroll">
+          <table class="friendlyTable">
+            <thead><tr><th>HD / Group</th><th>Pool</th><th>30d</th><th>60d</th><th>90d</th><th>90+ Dormant</th><th>90d Engagement</th><th>Dormant Exposure</th></tr></thead>
+            <tbody id="hdEngagementTable"><tr><td colspan="8" class="notice">Upload staff snapshot to calculate.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="sectionTitle">
+      <div>
+        <h3>Workforce Utilisation Snapshot</h3>
+        <p class="execLead" id="capacityNarrative">Upload both files to generate the capacity narrative.</p>
+      </div>
+      <div>
+        <span class="pill green" id="activePill">Active: 0%</span>
+        <span class="pill red" id="unusedPill">Unused: 0%</span>
+        <span class="pill amber" id="dormantPill">Dormant 90+: 0%</span>
+      </div>
+    </div>
+
+    <div class="tangibleGrid">
+      <div class="tangibleCard riskBlue">
+        <small>Total Staff Pool</small>
+        <b id="execTotalCard">0</b>
+        <span>All staff appearing in the 12-month staff snapshot.</span>
+      </div>
+      <div class="tangibleCard riskGood">
+        <small>Active Last 30 Days</small>
+        <b id="execActiveCard">0</b>
+        <span>Staff matched into the current deployment window.</span>
+      </div>
+      <div class="tangibleCard riskHigh">
+        <small>Unused 30+ Days</small>
+        <b id="unusedPoolCard">0</b>
+        <span>Screened staff not found in the current 30-day deployment upload.</span>
+      </div>
+      <div class="tangibleCard riskAmber">
+        <small>Dormant 90+ Days</small>
+        <b id="unusedDormantCard">0</b>
+        <span>Highest-priority review group from the unused workforce pool.</span>
+      </div>
+      <div class="tangibleCard riskHigh">
+        <small>Dormant Screening Investment</small>
+        <b id="unusedInvestmentCard">£0</b>
+        <span>Indicative cost attached to unused screened staff.</span>
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="subtleBox">
+        <h3 style="margin-top:0">Dormant Workforce Breakdown</h3>
+        <table class="friendlyTable">
+          <thead><tr><th>Category</th><th>Staff</th><th>% of unused pool</th><th>Indicative exposure</th></tr></thead>
+          <tbody id="dormantBreakdown"><tr><td colspan="4" class="notice">Upload both files to calculate.</td></tr></tbody>
+        </table>
+        <p class="notice" style="margin-top:10px">The 90+ day group is the priority population for suitability review, availability checks, retraining, redeployment or screening lifecycle review.</p>
+      </div>
+      <div class="subtleBox">
+        <h3 style="margin-top:0">Operationally Active Workforce</h3>
+        <table class="friendlyTable">
+          <thead><tr><th>HD / Group</th><th>Active Staff</th><th>Dormant 90+</th><th>Comment</th></tr></thead>
+          <tbody id="hdTable"><tr><td colspan="4" class="notice">Upload both files to calculate.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h3>Utilisation Summary</h3>
+      <div id="bars"></div>
+      <p class="notice" id="summaryText">Awaiting uploads.</p>
+    </div>
+    <div class="card">
+      <h3>Management Actions</h3>
+      <table><tbody>
+        <tr><td><b>Immediate review</b></td><td>Unused staff dormant for 90+ days</td></tr>
+        <tr><td><b>Operational check</b></td><td>Unused staff between 30 and 89 days</td></tr>
+        <tr><td><b>Cost challenge</b></td><td>Screening investment not currently converting into deployment</td></tr>
+        <tr><td><b>Suggested owner</b></td><td>HD / People Compliance / Scheduling review</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+
+  <div class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h3>Sanity Check</h3>
+      <table><tbody>
+        <tr><td><b>Staff snapshot records</b></td><td id="sStaff">0</td></tr>
+        <tr><td><b>Unique staff in 30-day deployment</b></td><td id="sLive">0</td></tr>
+        <tr><td><b>Matched by ID</b></td><td id="sId">0</td></tr>
+        <tr><td><b>Matched by name fallback</b></td><td id="sName">0</td></tr>
+        <tr><td><b>Single-shift date matches</b></td><td id="sSingle">0</td></tr>
+        <tr><td><b>90+ day dormant by last shift date</b></td><td id="sDormant">0</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <h3>Engagement Definitions</h3>
+      <table><tbody>
+        <tr><td><b>Current 30-Day Deployment</b></td><td>Appears in the separate 30-day deployment upload</td></tr>
+        <tr><td><b>Worked Within 30 / 60 / 90 Days</b></td><td>Calculated from Column R / Last Shift Date in the 12-month staff snapshot</td></tr>
+        <tr><td><b>Dormant 90+</b></td><td>No recorded shift within the last 90 days</td></tr>
+        <tr><td><b>Single Shift Indicator</b></td><td>First shift date and last shift date are the same in the 12-month staff file</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+</section>
+
+
+<section id="trends" class="section">
+  <div class="trendHero">
+    <h2>Trends & Movement</h2>
+    <p>
+      This tab records each reporting snapshot so weekly uploads can be compared over time. It is designed to show whether workforce engagement is improving or deteriorating, using tangible reporting dates rather than technical labels such as Week 1 or Week 2.
+    </p>
+    <div class="trendActions">
+      <button class="btn" onclick="saveReportingSnapshot(false)">Save Current Reporting Snapshot</button>
+      <button class="btn secondary" onclick="renderTrends()">Refresh Trends</button>
+      <button class="btn dangerBtn" onclick="clearTrendHistory()">Clear Trend History</button>
+    </div>
+    <p class="miniNote" id="trendSaveStatus">Snapshots are saved locally in this browser with the dashboard data.</p>
+  </div>
+
+  <div class="trendCards">
+    <div class="trendCard riskBlue">
+      <small>Latest Reporting Snapshot</small>
+      <b id="trendLatestDate">None</b>
+      <span id="trendLatestSub">Save a snapshot after upload.</span>
+    </div>
+    <div class="trendCard riskGood">
+      <small>90-Day Engagement</small>
+      <b id="trendActive90">0%</b>
+      <span>Retained workforce with a recorded shift in the last 90 days.</span>
+      <em id="trendActive90Move" class="movement flat">No prior snapshot</em>
+    </div>
+    <div class="trendCard riskHigh">
+      <small>Dormant 90+ Population</small>
+      <b id="trendDormant">0</b>
+      <span>True dormant workforce with no shift in the last 90 days.</span>
+      <em id="trendDormantMove" class="movement flat">No prior snapshot</em>
+    </div>
+    <div class="trendCard riskAmber">
+      <small>Dormant Exposure</small>
+      <b id="trendExposure">£0</b>
+      <span>Estimated dormant screening / vetting investment exposure.</span>
+      <em id="trendExposureMove" class="movement flat">No prior snapshot</em>
+    </div>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <h3>Engagement Movement</h3>
+      <p class="notice" id="trendNarrative">Save at least two reporting snapshots to start showing movement over time.</p>
+      <div class="trendLine" id="trendMovementBars"></div>
+    </div>
+    <div class="card">
+      <h3>Latest HD Movement</h3>
+      <p class="notice">Compares the latest reporting snapshot against the previous saved snapshot where the same HD appears in both.</p>
+      <div class="tableScroll">
+        <table class="friendlyTable">
+          <thead><tr><th>HD / Group</th><th>Latest 90d</th><th>Previous 90d</th><th>Movement</th><th>Dormant 90+</th><th>Exposure</th></tr></thead>
+          <tbody id="hdTrendTable"><tr><td colspan="6" class="notice">Save reporting snapshots to calculate HD movement.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Reporting Snapshot History</h3>
+    <p class="notice">
+      Each row represents the dashboard position at the point the reporting snapshot was saved. Use this to evidence improvement, deterioration, or stability in workforce engagement over time.
+    </p>
+    <div class="tableScroll">
+      <table class="friendlyTable">
+        <thead><tr><th>Reporting Snapshot</th><th>Total Pool</th><th>Current Deployment</th><th>30d Engagement</th><th>60d Engagement</th><th>90d Engagement</th><th>Dormant 90+</th><th>Dormant Exposure</th><th>90d Movement</th></tr></thead>
+        <tbody id="trendHistoryTable"><tr><td colspan="9" class="notice">No reporting snapshots saved yet.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="uploads" class="section">
+  <div class="card">
+    <h3>Upload Files</h3>
+    <p class="notice">Upload your 30-day deployment export and 12-month staff snapshot. Data is saved in this browser until cleared. The cost model is an estimated screening/vetting investment only and excludes recruitment cost, uniform, training time and operational labour.</p>
+  </div>
+  <div class="grid two">
+    <div class="card">
+      <h3>1. 30-Day Deployment / Coverage File</h3>
+      <p class="notice">Expected columns include <b>Firstname</b>, <b>Lastname</b> and <b>Client</b> for HD alignment. Staff ID / Staff Name formats are still supported. Duplicate staff rows are collapsed.</p>
+      <div class="drop" id="liveDrop">⬆<br><b>Drag & drop 30-day deployment Excel/CSV here</b><br>or click to browse</div>
+      <input class="hidden" type="file" id="liveFile" accept=".csv,.xlsx,.xls">
+      <div class="fileMeta" id="liveMeta">No file selected</div>
+      <button class="btn" onclick="applyLive()">Apply 30-Day Deployment</button>
+      <div id="liveStatus" class="status"></div>
+    </div>
+    <div class="card">
+      <h3>2. 12-Month Staff Snapshot</h3>
+      <p class="notice">Fixed layout: <b>Column A = ID</b>, <b>Column B = FirstName</b>, <b>Column C = LastName</b>, <b>Column Q = First Shift Date</b>, <b>Column R = Last Shift Date</b>.</p>
+      <div class="drop" id="staffDrop">⬆<br><b>Drag & drop staff Excel/CSV here</b><br>or click to browse</div>
+      <input class="hidden" type="file" id="staffFile" accept=".csv,.xlsx,.xls">
+      <div class="fileMeta" id="staffMeta">No file selected</div>
+      <button class="btn" onclick="applyStaff()">Apply Staff Snapshot</button>
+      <div id="staffStatus" class="status"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Cost Model</h3>
+    <p class="notice">Default is £75 per vetted staff member. This is a conservative modelling figure for BS7858-related screening / vetting activity and excludes recruitment and physical labour costs. Adjust this value to reflect your internal screening cost assumptions.</p>
+    <label class="notice"><b>Estimated cost per vetted staff member (£)</b></label><br>
+    <input id="costPerHead" type="number" min="0" step="1" value="75" style="margin-top:8px;padding:12px;border-radius:8px;border:1px solid var(--line);background:#0d0f14;color:var(--text);width:180px" oninput="save();renderAll()">
+  </div>
+
+  <div class="card">
+    <button class="btn secondary" onclick="clearSaved()">Clear Saved Data</button>
+    <button class="btn secondary" onclick="renderAll()">Refresh View</button>
+  </div>
+</section>
+
+<script>
+const STORE_KEY='staff_utilisation_dashboard_30day_90engagement_v1';
+let liveStaff=[], staffPool=[], pendingLive=null, pendingStaff=null, trendSnapshots=[];
+
+function showTab(ev,id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.getElementById(id).classList.add('active');ev.currentTarget.classList.add('active');}
+function norm(v){return (v??'').toString().trim()}
+function pct(a,b){return b?Math.round(a/b*1000)/10:0}
+function money(v){return '£'+Math.round(v||0).toLocaleString('en-GB')}
+function fmtDate(d){return new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}
+function snapshotLabel(d){return 'Reporting Snapshot — '+fmtDate(d)}
+function trendMove(latest,prev,suffix='',invert=false){if(prev===null||prev===undefined)return '<em class="movement flat">No prior snapshot</em>'; const diff=Math.round((latest-prev)*10)/10; const good=invert?diff<0:diff>0; const bad=invert?diff>0:diff<0; const cls=diff===0?'flat':good?'up':'down'; const arrow=diff===0?'→':diff>0?'↑':'↓'; const sign=diff>0?'+':''; return `<em class="movement ${cls}">${arrow} ${sign}${diff}${suffix}</em>`}
+function setMovement(id,latest,prev,suffix='',invert=false){const el=document.getElementById(id); if(!el)return; if(prev===null||prev===undefined){el.className='movement flat';el.textContent='No prior snapshot';return;} const diff=Math.round((latest-prev)*10)/10; const good=invert?diff<0:diff>0; const cls=diff===0?'flat':good?'up':'down'; const arrow=diff===0?'→':diff>0?'↑':'↓'; const sign=diff>0?'+':''; el.className='movement '+cls; el.textContent=`${arrow} ${sign}${diff}${suffix}`;}
+function currentCostPerHead(){const el=document.getElementById('costPerHead');return Math.max(0,Number(el&&el.value?el.value:75)||0)}
+function cleanText(v){return norm(v).toLowerCase().replace(/[’']/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim()}
+function cleanId(v){return norm(v).toLowerCase().replace(/[^a-z0-9]+/g,'')}
+function nameKey(v){let s=cleanText(v); if(!s)return ''; if(s.includes(',')){const p=s.split(',').map(x=>x.trim()).filter(Boolean); if(p.length>=2)s=p.slice(1).join(' ')+' '+p[0];} const parts=s.split(' ').filter(Boolean); return parts.length>=2?parts[0]+' '+parts[parts.length-1]:s;}
+function parseDate(v){v=norm(v); if(!v)return null; if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date((Number(v)-25569)*86400*1000);return isNaN(d)?null:d;} let m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m){let y=m[3].length===2?'20'+m[3]:m[3]; return new Date(Number(y),Number(m[2])-1,Number(m[1]));} let d=new Date(v); return isNaN(d)?null:d;}
+function sameDate(a,b){const da=parseDate(a),db=parseDate(b); return !!(da&&db&&da.toDateString()===db.toDateString());}
+function daysSince(dateVal){const d=parseDate(dateVal); if(!d)return null; const today=new Date(); today.setHours(0,0,0,0); d.setHours(0,0,0,0); return Math.floor((today-d)/86400000);}
+function isWithinDays(dateVal,days){const age=daysSince(dateVal); return age!==null&&age>=0&&age<=days;}
+function isOlderThan(dateVal,days){const age=daysSince(dateVal); return age!==null&&age>days;}
+function splitCsvLine(line){let out=[],cur='',q=false; for(let i=0;i<line.length;i++){let c=line[i]; if(c=='"'){if(q&&line[i+1]=='"'){cur+='"';i++;}else q=!q;continue} if(c==','&&!q){out.push(cur);cur=''}else cur+=c} out.push(cur); return out.map(norm);}
+async function fileToAoa(file){const ext=(file.name||'').split('.').pop().toLowerCase(); if(ext==='csv'){const text=await file.text(); return text.replace(/\r/g,'').split('\n').filter(x=>x.trim()).map(splitCsvLine)} const buf=await file.arrayBuffer(); const wb=XLSX.read(buf,{type:'array',cellDates:true}); const ws=wb.Sheets[wb.SheetNames[0]]; return XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false}).filter(r=>r&&r.some(c=>norm(c)));}
+function setupDrop(dropId,fileId,type){const d=document.getElementById(dropId),f=document.getElementById(fileId);d.onclick=()=>f.click();f.onchange=()=>setPending(type,f.files[0]);['dragenter','dragover'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.add('drag')}));['dragleave','drop'].forEach(ev=>d.addEventListener(ev,e=>{e.preventDefault();d.classList.remove('drag')}));d.addEventListener('drop',e=>{const file=e.dataTransfer.files[0]; if(file)setPending(type,file)});}
+function setPending(type,file){if(!file)return;if(type==='live'){pendingLive=file;liveMeta.textContent=file.name+' • ready to apply';liveStatus.textContent='File selected';liveStatus.className='status'} if(type==='staff'){pendingStaff=file;staffMeta.textContent=file.name+' • ready to apply';staffStatus.textContent='File selected';staffStatus.className='status'}}
+function msg(id,t,c){const el=document.getElementById(id);el.textContent=t;el.className='status '+(c||'')}
+function findHeaderIndex(aoa){let best=0,score=-1;aoa.slice(0,20).forEach((r,i)=>{const txt=r.map(cleanText).join(' ');let s=0;['staff id','staff name','firstname','lastname','client','department 1','department','hd'].forEach(k=>{if(txt.includes(k))s+=2});['site id','site name'].forEach(k=>{if(txt.includes(k))s++});if(s>score){score=s;best=i}});return best;}
+function compact(v){return cleanText(v).replace(/\s+/g,'')}
+function findCol(headers,exactList,containsAllList=[]){const h=headers.map(compact);for(const ex of exactList){const i=h.findIndex(x=>x===ex);if(i>-1)return i;}for(const terms of containsAllList){const i=h.findIndex(x=>terms.every(t=>x.includes(t)));if(i>-1)return i;}return -1;}
+function headerMap(headers){return {staffId:findCol(headers,['staffid','employeeid'],[['staff','id'],['employee','id']]),staffName:findCol(headers,['staffname','employeename','guardname','fullname'],[['staff','name'],['employee','name'],['guard','name']]),firstName:findCol(headers,['firstname','firstnames','forename'],[['first','name']]),lastName:findCol(headers,['lastname','lastnames','surname'],[['last','name']]),client:findCol(headers,['client','customer','account'],[['client']]),hd:findCol(headers,['department1','hd','gd'],[['department'],['head','department']])};}
+function normaliseHd(v){const s=norm(v).toUpperCase(); const m=s.match(/(HD|GD)\s*(\d+)/); return m?m[1]+m[2]:(norm(v)||'Unknown')}
+
+async function applyLive(){if(!pendingLive){msg('liveStatus','No live file selected','bad');return} try{const aoa=await fileToAoa(pendingLive),hIdx=findHeaderIndex(aoa),headers=aoa[hIdx]||[],map=headerMap(headers),rows=aoa.slice(hIdx+1); const hasNameParts=(map.firstName>-1||map.lastName>-1); if(map.staffName===-1&&map.staffId===-1&&!hasNameParts){msg('liveStatus','Could not find Staff Name, Staff ID, or Firstname/Lastname','bad');return} const by={};let src=0; rows.forEach(r=>{const id=map.staffId>-1?cleanId(r[map.staffId]):''; let nk=''; if(map.staffName>-1){nk=nameKey(r[map.staffName]);} else if(hasNameParts){nk=nameKey((map.firstName>-1?norm(r[map.firstName]):'')+' '+(map.lastName>-1?norm(r[map.lastName]):''));} const hdSource=map.client>-1?r[map.client]:(map.hd>-1?r[map.hd]:'Unknown'); const hd=normaliseHd(hdSource); if(!id&&!nk)return; src++; const key=id?'id:'+id:'name:'+nk; if(!by[key])by[key]={idKey:id,nameKey:nk,hdCounts:{},rows:0}; by[key].rows++; by[key].hdCounts[hd]=(by[key].hdCounts[hd]||0)+1;}); liveStaff=Object.values(by).map(x=>({...x,hd:Object.entries(x.hdCounts).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Unknown'})); pendingLive=null; save(); renderAll(); if(staffPool.length) saveReportingSnapshot(true); msg('liveStatus',`Applied: ${liveStaff.length} unique live staff from ${src} rows.`,'ok');}catch(e){console.error(e);msg('liveStatus','Live upload failed: '+(e&&e.message?e.message:'unknown error'),'bad')}}
+async function applyStaff(){if(!pendingStaff){msg('staffStatus','No staff file selected','bad');return} try{const aoa=await fileToAoa(pendingStaff),by={};let src=0; aoa.forEach((r,i)=>{const a=norm(r[0]),b=norm(r[1]),c=norm(r[2]); if(i===0&&/^(id|staff\s*id)$/i.test(a))return; if(/^(id|staff\s*id)$/i.test(a)&&/first/i.test(b)&&/last/i.test(c))return; const id=cleanId(a),nk=nameKey(b+' '+c),firstShift=norm(r[16]),lastShift=norm(r[17]),staffGroup=norm(r[19]); let homeHd=normaliseHd(staffGroup); if(!/(HD|GD)\d+/i.test(homeHd)) homeHd=''; if(!id&&!nk)return;if(!b&&!c)return;src++;const key=id?'id:'+id:'name:'+nk;if(!by[key])by[key]={idKey:id,nameKey:nk,firstShift,lastShift,staffGroup,homeHd,singleShift:sameDate(firstShift,lastShift),active30:isWithinDays(lastShift,30),active60:isWithinDays(lastShift,60),active90:isWithinDays(lastShift,90),dormant90:isOlderThan(lastShift,90),newStarter:isWithinDays(firstShift,30)};}); staffPool=Object.values(by); pendingStaff=null; save(); renderAll(); if(liveStaff.length) saveReportingSnapshot(true); msg('staffStatus',`Applied: ${staffPool.length} unique staff records from ${src} rows.`,'ok');}catch(e){console.error(e);msg('staffStatus','Staff upload failed','bad')}}
+
+function calculate(){
+ const liveById={},liveByName={};
+ liveStaff.forEach(l=>{if(l.idKey)liveById[l.idKey]=l;if(l.nameKey)liveByName[l.nameKey]=l});
+ let matchedId=0,matchedName=0,all=[];
+ staffPool.forEach(s=>{
+  let m=null,worked=false;
+  if(s.idKey&&liveById[s.idKey]){m=liveById[s.idKey];matchedId++;worked=true}
+  else if(s.nameKey&&liveByName[s.nameKey]){m=liveByName[s.nameKey];matchedName++;worked=true}
+  const group = worked ? (m.hd||'Unknown') : (s.homeHd || 'Unused Workforce Pool');
+  const engagementGroup = s.homeHd || (m&&m.hd) || 'Unassigned';
+  const active30Calc = s.active30===true || isWithinDays(s.lastShift,30);
+  const active60Calc = s.active60===true || isWithinDays(s.lastShift,60);
+  const active90Calc = s.active90===true || isWithinDays(s.lastShift,90);
+  const dormant90Calc = s.dormant90===true || isOlderThan(s.lastShift,90);
+  all.push({...s,worked,hd:group,engagementGroup,active30:active30Calc,active60:active60Calc,active90:active90Calc,dormant90:dormant90Calc});
+ });
+ const hdMap={}, engagementHdMap={};
+ all.forEach(x=>{
+  const hd=x.hd||'Unknown';
+  if(!hdMap[hd])hdMap[hd]={pool:0,worked:0,notUsed:0,single:0,dormant90:0,newStarter:0};
+  hdMap[hd].pool++;
+  if(x.worked)hdMap[hd].worked++; else hdMap[hd].notUsed++;
+  if(x.singleShift)hdMap[hd].single++;
+  if(x.dormant90)hdMap[hd].dormant90++;
+  if(x.newStarter)hdMap[hd].newStarter++;
+
+  const eh=x.engagementGroup||'Unassigned';
+  if(!engagementHdMap[eh])engagementHdMap[eh]={pool:0,active30:0,active60:0,active90:0,dormant90:0,workedLive:0};
+  engagementHdMap[eh].pool++;
+  if(x.active30)engagementHdMap[eh].active30++;
+  if(x.active60)engagementHdMap[eh].active60++;
+  if(x.active90)engagementHdMap[eh].active90++;
+  if(x.dormant90)engagementHdMap[eh].dormant90++;
+  if(x.worked)engagementHdMap[eh].workedLive++;
+ });
+ return {
+  total:staffPool.length,
+  live:liveStaff.length,
+  worked:all.filter(x=>x.worked).length,
+  notUsed:all.filter(x=>!x.worked).length,
+  matchedId,matchedName,
+  single:all.filter(x=>x.singleShift).length,
+  active30:all.filter(x=>x.active30).length,
+  active60:all.filter(x=>x.active60).length,
+  active90:all.filter(x=>x.active90).length,
+  dormant90:all.filter(x=>x.dormant90).length,
+  newStarter:all.filter(x=>x.newStarter).length,
+  hdMap,
+  engagementHdMap
+ };
+}
+
+function currentSnapshot(){
+ const c=calculate(); const cost=currentCostPerHead();
+ const hdRows=Object.entries(c.engagementHdMap||{}).filter(([hd,r])=>hd&&hd!=='Unassigned').map(([hd,r])=>({
+  hd,pool:r.pool,active30:r.active30,active60:r.active60,active90:r.active90,dormant90:r.dormant90,
+  active90Pct:pct(r.active90,r.pool),dormantExposure:r.dormant90*cost
+ }));
+ return {
+  id:new Date().toISOString().slice(0,10), date:new Date().toISOString(), label:snapshotLabel(new Date()),
+  total:c.total, worked:c.worked, active30:c.active30, active60:c.active60, active90:c.active90,
+  dormant90:Math.max(0,c.total-c.active90), active30Pct:pct(c.active30,c.total), active60Pct:pct(c.active60,c.total), active90Pct:pct(c.active90,c.total),
+  dormant90Pct:pct(Math.max(0,c.total-c.active90),c.total), dormantExposure:Math.max(0,c.total-c.active90)*cost, costPerHead:cost, hdRows
+ };
+}
+function saveReportingSnapshot(auto){
+ const snap=currentSnapshot();
+ const status=document.getElementById('trendSaveStatus');
+ if(!snap.total){ if(!auto) alert('Upload data before saving a reporting snapshot.'); return; }
+ const existing=trendSnapshots.findIndex(x=>x.id===snap.id);
+ if(existing>=0) trendSnapshots[existing]=snap; else trendSnapshots.push(snap);
+ trendSnapshots.sort((a,b)=>new Date(a.date)-new Date(b.date));
+ save(); renderTrends();
+ if(status) status.textContent=(existing>=0?'Updated ':'Saved ')+snap.label+'.';
+}
+function clearTrendHistory(){
+ if(confirm('Clear saved trend history only? Current uploaded data will remain.')){trendSnapshots=[];save();renderTrends(); const status=document.getElementById('trendSaveStatus'); if(status) status.textContent='Trend history cleared.';}
+}
+function renderTrends(){
+ const rows=(trendSnapshots||[]).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const latest=rows[rows.length-1], prev=rows[rows.length-2];
+ if(!latest){
+  if(document.getElementById('trendLatestDate')) trendLatestDate.textContent='None';
+  if(document.getElementById('trendLatestSub')) trendLatestSub.textContent='Save a snapshot after upload.';
+  if(document.getElementById('trendActive90')) trendActive90.textContent='0%';
+  if(document.getElementById('trendDormant')) trendDormant.textContent='0';
+  if(document.getElementById('trendExposure')) trendExposure.textContent='£0';
+  if(document.getElementById('trendNarrative')) trendNarrative.textContent='Save at least two reporting snapshots to start showing movement over time.';
+  if(document.getElementById('trendHistoryTable')) trendHistoryTable.innerHTML='<tr><td colspan="9" class="notice">No reporting snapshots saved yet.</td></tr>';
+  if(document.getElementById('hdTrendTable')) hdTrendTable.innerHTML='<tr><td colspan="6" class="notice">Save reporting snapshots to calculate HD movement.</td></tr>';
+  if(document.getElementById('trendMovementBars')) trendMovementBars.innerHTML='';
+  return;
+ }
+ if(document.getElementById('trendLatestDate')) trendLatestDate.textContent=fmtDate(latest.date);
+ if(document.getElementById('trendLatestSub')) trendLatestSub.textContent=latest.label.replace('Reporting Snapshot — ','Snapshot saved ');
+ if(document.getElementById('trendActive90')) trendActive90.textContent=latest.active90Pct+'%';
+ if(document.getElementById('trendDormant')) trendDormant.textContent=latest.dormant90.toLocaleString('en-GB');
+ if(document.getElementById('trendExposure')) trendExposure.textContent=money(latest.dormantExposure);
+ setMovement('trendActive90Move',latest.active90Pct,prev?prev.active90Pct:null,'%');
+ setMovement('trendDormantMove',latest.dormant90,prev?prev.dormant90:null,'',true);
+ setMovement('trendExposureMove',latest.dormantExposure,prev?prev.dormantExposure:null,'',true);
+ const narrative=prev
+  ? `The latest reporting snapshot shows ${latest.active90Pct}% 90-day engagement, moving from ${prev.active90Pct}% in the previous snapshot. Dormant 90+ has moved from ${prev.dormant90.toLocaleString('en-GB')} to ${latest.dormant90.toLocaleString('en-GB')} staff, with dormant exposure now at ${money(latest.dormantExposure)}.`
+  : `The first reporting snapshot has been saved. Future weekly snapshots will show whether 90-day engagement and dormant workforce exposure are improving or deteriorating.`;
+ if(document.getElementById('trendNarrative')) trendNarrative.textContent=narrative;
+ if(document.getElementById('trendMovementBars')) trendMovementBars.innerHTML=`<div class="trendLineRow"><span>30d engagement</span><div class="spark"><div class="sparkFill" style="width:${latest.active30Pct}%"></div></div><b>${latest.active30Pct}%</b></div><div class="trendLineRow"><span>60d engagement</span><div class="spark"><div class="sparkFill" style="width:${latest.active60Pct}%"></div></div><b>${latest.active60Pct}%</b></div><div class="trendLineRow"><span>90d engagement</span><div class="spark"><div class="sparkFill" style="width:${latest.active90Pct}%"></div></div><b>${latest.active90Pct}%</b></div><div class="trendLineRow"><span>90+ dormant</span><div class="spark"><div class="fillRed" style="width:${latest.dormant90Pct}%"></div></div><b>${latest.dormant90Pct}%</b></div>`;
+ if(document.getElementById('trendHistoryTable')){
+  trendHistoryTable.innerHTML=rows.slice().reverse().map((r,i,arr)=>{
+    const older=rows[rows.indexOf(r)-1];
+    const mv=older?trendMove(r.active90Pct,older.active90Pct,'%'):'<em class="movement flat">Baseline</em>';
+    return `<tr><td><b>${r.label}</b></td><td>${r.total.toLocaleString('en-GB')}</td><td>${r.worked.toLocaleString('en-GB')}</td><td>${r.active30Pct}%</td><td>${r.active60Pct}%</td><td><b>${r.active90Pct}%</b></td><td>${r.dormant90.toLocaleString('en-GB')}</td><td>${money(r.dormantExposure)}</td><td>${mv}</td></tr>`;
+  }).join('');
+ }
+ if(document.getElementById('hdTrendTable')){
+  const prevMap={}; if(prev) (prev.hdRows||[]).forEach(h=>prevMap[h.hd]=h);
+  hdTrendTable.innerHTML=(latest.hdRows||[]).sort((a,b)=>b.dormant90-a.dormant90||b.pool-a.pool).map(h=>{
+   const ph=prevMap[h.hd]; const mv=ph?trendMove(h.active90Pct,ph.active90Pct,'%'):'<em class="movement flat">Baseline</em>';
+   return `<tr><td><b>${h.hd}</b></td><td>${h.active90Pct}%</td><td>${ph?ph.active90Pct+'%':'—'}</td><td>${mv}</td><td>${h.dormant90.toLocaleString('en-GB')}</td><td>${money(h.dormantExposure)}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="notice">No HD trend data available.</td></tr>';
+ }
+}
+
+function renderAll(){
+ const c=calculate();
+ const cost=currentCostPerHead();
+
+ total.textContent=c.total;
+ worked.textContent=c.worked;
+ notused.textContent=c.notUsed;
+ pctNot.textContent=pct(c.notUsed,c.total)+'%';
+ singleShift.textContent=c.single;
+ active30.textContent=c.active30;
+ if(document.getElementById('active60')) active60.textContent=c.active60;
+ if(document.getElementById('active90')) active90.textContent=c.active90;
+ if(document.getElementById('dormant90')) dormant90.textContent=c.dormant90;
+ if(document.getElementById('newStarter')) newStarter.textContent=c.newStarter;
+
+ costHeadDisplay.textContent=money(cost);
+ unusedCost.textContent=money(c.notUsed*cost);
+ dormantCost.textContent=money(c.dormant90*cost);
+ singleCost.textContent=money(c.single*cost);
+
+ const unusedDormant = c.hdMap['Unused Workforce Pool'] ? c.hdMap['Unused Workforce Pool'].dormant90 : 0;
+ const unusedUnder90=Math.max(0,c.notUsed-unusedDormant);
+ const trueDormant=Math.max(0,c.total-c.active90);
+ if(document.getElementById('eng30Card')) eng30Card.textContent=c.active30.toLocaleString('en-GB');
+ if(document.getElementById('eng60Card')) eng60Card.textContent=c.active60.toLocaleString('en-GB');
+ if(document.getElementById('eng90Card')) eng90Card.textContent=c.active90.toLocaleString('en-GB');
+ if(document.getElementById('trueDormantCard')) trueDormantCard.textContent=trueDormant.toLocaleString('en-GB');
+ if(document.getElementById('eng30Pill')) eng30Pill.textContent='30d: '+pct(c.active30,c.total)+'%';
+ if(document.getElementById('eng60Pill')) eng60Pill.textContent='60d: '+pct(c.active60,c.total)+'%';
+ if(document.getElementById('eng90Pill')) eng90Pill.textContent='90d: '+pct(c.active90,c.total)+'%';
+ if(document.getElementById('trueDormantPill')) trueDormantPill.textContent='90+ dormant: '+pct(trueDormant,c.total)+'%';
+ if(document.getElementById('engagementNarrative')) engagementNarrative.innerHTML=c.total
+  ? `Engagement increases from <b>${pct(c.active30,c.total)}%</b> within 30 days to <b>${pct(c.active60,c.total)}%</b> within 60 days and <b>${pct(c.active90,c.total)}%</b> within 90 days. The true dormant population is <b>${trueDormant.toLocaleString('en-GB')}</b> staff with no recorded shift in 90+ days.`
+  : 'Upload the 12-month staff snapshot to calculate 30, 60 and 90-day workforce engagement.';
+ if(document.getElementById('engagementBars')) engagementBars.innerHTML=`<div class="barRow"><span>30 days</span><div class="bar"><div class="fill" style="width:${pct(c.active30,c.total)}%"></div></div><b>${pct(c.active30,c.total)}%</b></div><div class="barRow"><span>60 days</span><div class="bar"><div class="fill" style="width:${pct(c.active60,c.total)}%"></div></div><b>${pct(c.active60,c.total)}%</b></div><div class="barRow"><span>90 days</span><div class="bar"><div class="fillAmber" style="width:${pct(c.active90,c.total)}%"></div></div><b>${pct(c.active90,c.total)}%</b></div><div class="barRow"><span>90+ dormant</span><div class="bar"><div class="fillRed" style="width:${pct(trueDormant,c.total)}%"></div></div><b>${pct(trueDormant,c.total)}%</b></div>`;
+ if(document.getElementById('hdEngagementTable')){
+  const eRows=Object.entries(c.engagementHdMap).filter(([hd,r])=>hd && hd!=='Unassigned').sort((a,b)=>b[1].dormant90-a[1].dormant90 || b[1].pool-a[1].pool);
+  hdEngagementTable.innerHTML=eRows.length?eRows.map(([hd,r])=>`<tr class="${r.dormant90>0?'rowAmber':'rowGood'}"><td><b>${hd}</b></td><td>${r.pool.toLocaleString('en-GB')}</td><td>${r.active30.toLocaleString('en-GB')}</td><td>${r.active60.toLocaleString('en-GB')}</td><td>${r.active90.toLocaleString('en-GB')}</td><td>${r.dormant90.toLocaleString('en-GB')}</td><td>${pct(r.active90,r.pool)}%</td><td>${money(r.dormant90*cost)}</td></tr>`).join(''):'<tr><td colspan="8" class="notice">Upload staff snapshot to calculate.</td></tr>';
+ }
+
+ if(document.getElementById('execTotalCard')) execTotalCard.textContent=c.total;
+ if(document.getElementById('execActiveCard')) execActiveCard.textContent=c.worked;
+ unusedPoolCard.textContent=c.notUsed;
+ unusedInvestmentCard.textContent=money(c.notUsed*cost);
+ unusedDormantCard.textContent=unusedDormant;
+ if(document.getElementById('activePill')) activePill.textContent='Active: '+pct(c.worked,c.total)+'%';
+ if(document.getElementById('unusedPill')) unusedPill.textContent='Unused: '+pct(c.notUsed,c.total)+'%';
+ if(document.getElementById('dormantPill')) dormantPill.textContent='Dormant 90+: '+pct(unusedDormant,c.total)+'%';
+ capacityNarrative.innerHTML=c.total
+  ? `Across the current workforce dataset, <b>${c.notUsed.toLocaleString('en-GB')} screened staff</b> have not worked within the last 30 days, representing an estimated <b>${money(c.notUsed*cost)}</b> investment currently sitting outside operational deployment. Of this unused workforce pool, <b>${unusedDormant.toLocaleString('en-GB')} staff</b> appear dormant for 90+ days and should be treated as the highest-priority review group.`
+  : 'Upload both files to generate the capacity narrative.';
+
+ sStaff.textContent=c.total;
+ sLive.textContent=c.live;
+ sId.textContent=c.matchedId;
+ sName.textContent=c.matchedName;
+ sSingle.textContent=c.single;
+ sDormant.textContent=c.dormant90;
+
+ const rows=Object.entries(c.hdMap).filter(([hd,r])=>!hd.startsWith('Unused Workforce') && r.worked>0).sort((a,b)=>b[1].worked-a[1].worked);
+ hdTable.innerHTML=rows.length?rows.map(([hd,r])=>`<tr class="rowGood"><td><b>${hd}</b></td><td>${r.worked.toLocaleString('en-GB')}</td><td>${r.dormant90.toLocaleString('en-GB')}</td><td>Operationally active in current 30-day window</td></tr>`).join(''):'<tr><td colspan="4" class="notice">Upload both files to calculate.</td></tr>';
+ if(document.getElementById('dormantBreakdown')){
+  dormantBreakdown.innerHTML=c.total?`<tr class="rowAmber"><td><b>Unused 30–89 days / review</b></td><td>${unusedUnder90.toLocaleString('en-GB')}</td><td>${pct(unusedUnder90,c.notUsed)}%</td><td>${money(unusedUnder90*cost)}</td></tr><tr class="rowHigh"><td><b>Dormant 90+ days / priority</b></td><td>${unusedDormant.toLocaleString('en-GB')}</td><td>${pct(unusedDormant,c.notUsed)}%</td><td>${money(unusedDormant*cost)}</td></tr><tr><td><b>Total unused workforce</b></td><td>${c.notUsed.toLocaleString('en-GB')}</td><td>100%</td><td>${money(c.notUsed*cost)}</td></tr>`:'<tr><td colspan="4" class="notice">Upload both files to calculate.</td></tr>';
+ }
+
+ bars.innerHTML=`<div class="barRow"><span>Active staff</span><div class="bar"><div class="fill" style="width:${pct(c.worked,c.total)}%"></div></div><b>${pct(c.worked,c.total)}%</b></div><div class="barRow"><span>Unused staff</span><div class="bar"><div class="fillRed" style="width:${pct(c.notUsed,c.total)}%"></div></div><b>${pct(c.notUsed,c.total)}%</b></div><div class="barRow"><span>Dormant 90+</span><div class="bar"><div class="fillAmber" style="width:${pct(unusedDormant,c.total)}%"></div></div><b>${pct(unusedDormant,c.total)}%</b></div>`;
+
+ summaryText.textContent=c.total?`${c.worked} of ${c.total} staff appear in the 30-day deployment upload. ${c.notUsed} are not currently utilised, representing an estimated ${money(c.notUsed*cost)} of screening/vetting investment at ${money(cost)} per person. ${unusedDormant} of the unused workforce pool are dormant 90+ days and should be reviewed first.`:'Awaiting uploads.';
+
+ boardSummary.textContent=c.total?`30-day utilisation is ${pct(c.worked,c.total)}%. ${c.notUsed} staff (${pct(c.notUsed,c.total)}%) from the 12-month pool have not appeared in the 30-day deployment upload. Estimated unused screening/vetting exposure is ${money(c.notUsed*cost)} at ${money(cost)} per person. ${c.single} staff show a single-shift indicator and ${c.dormant90} staff (${pct(c.dormant90,c.total)}%) are dormant 90+ days based on last shift date.`:'Upload the 30-day deployment file and 12-month staff snapshot to generate the executive utilisation summary.';
+ renderTrends();
+}
+function dashboardPayload(){return {liveStaff,staffPool,trendSnapshots,costPerHead:currentCostPerHead(),savedAt:new Date().toISOString()}}
+async function save(){const payload=dashboardPayload(); try{localStorage.setItem(STORE_KEY,JSON.stringify(payload));}catch(e){console.warn('Local save failed',e)} try{await fetch('/.netlify/functions/save-data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}catch(e){console.warn('Cloud save failed',e)}}
+function applyLoadedData(d){if(!d)return; liveStaff=d.liveStaff||[];staffPool=d.staffPool||[];trendSnapshots=d.trendSnapshots||[]; if(d.costPerHead!==undefined&&document.getElementById('costPerHead'))costPerHead.value=d.costPerHead; renderAll();}
+function load(){(async()=>{let d=null; try{const res=await fetch('/.netlify/functions/get-data',{cache:'no-store'}); if(res.ok){const j=await res.json(); d=j.data||j;}}catch(e){console.warn('Cloud load failed',e)} if(!d){try{d=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');}catch(e){d=null}} setTimeout(()=>applyLoadedData(d),0);})()}
+function clearSaved(){if(confirm('Clear saved staff utilisation data?')){localStorage.removeItem(STORE_KEY);fetch('/.netlify/functions/save-data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({liveStaff:[],staffPool:[],trendSnapshots:[],costPerHead:currentCostPerHead(),savedAt:new Date().toISOString()})}).catch(()=>{});liveStaff=[];staffPool=[];trendSnapshots=[];renderAll();liveMeta.textContent='No file selected';staffMeta.textContent='No file selected';liveStatus.textContent='';staffStatus.textContent=''}}
+setupDrop('liveDrop','liveFile','live'); setupDrop('staffDrop','staffFile','staff'); load(); renderAll();
+</script>
+</body>
+</html>
